@@ -4,7 +4,8 @@
 # Purpose: the step-function selection model with the 18 moderators, and its
 # best-practice predictions (Section 7.3).
 #
-# Which selection model? Section 6.2 decides between the 3PSM and the 4PSM.
+# Which selection model? The Decision Point in Section 6.4 chooses between the
+# 3PSM and the 4PSM, using RoBMA's posterior model probabilities.
 # Set psm_model below to the one it favors:
 #   "3PSM": one threshold at one-sided p = 0.025
 #   "4PSM": thresholds at one-sided p = 0.025 and 0.5 (used in this example,
@@ -69,7 +70,7 @@
 start_time <- proc.time()   # record start time so run time can be reported
 
 # ---- Settings ------------------------------------------------------------------
-psm_model <- "4PSM"   # "4PSM" or "3PSM": the model favored in Section 6.2
+psm_model <- "4PSM"   # "4PSM" or "3PSM": the model chosen in Section 6.4
 refit     <- FALSE    # TRUE refits the three models (slow); FALSE loads saved fits
 
 steps <- switch(psm_model,
@@ -79,8 +80,8 @@ steps <- switch(psm_model,
 
 # ---- Packages ----------------------------------------------------------------
 # metaselection is on CRAN (version 0.3.0 or later). The results reported in
-# the protocol were produced with development version 0.1.5 and reproduced
-# exactly with CRAN version 0.3.0 (refit on 2026-11-14).
+# the protocol were produced with version 0.3.0 (the saved fits were refitted
+# with it on 2026-11-14).
 packages <- c("here", "metaselection", "future", "progressr", "writexl")
 installed <- packages %in% installed.packages()[, "Package"]
 if (any(!installed)) install.packages(packages[!installed])

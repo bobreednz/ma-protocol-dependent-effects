@@ -1,8 +1,8 @@
 # =============================================================================
 # Protocol_Diagnostics.R
 # =============================================================================
-# Purpose: two comparison tables. Sheet "SelectionWeights" is the Section 6.2
-# table used to diagnose selection. Sheet "InterceptOnly" is not displayed in
+# Purpose: two comparison tables. Sheet "SelectionWeights" is the Section 5.4
+# table comparing the selection weights across models. Sheet "InterceptOnly" is not displayed in
 # the protocol; Protocol_Sensitivity.R reads it for the Section 8 table. No
 # models are fitted; the script only reads output saved by earlier scripts.
 #

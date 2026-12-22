@@ -22,11 +22,12 @@
 start_time <- proc.time()   # record start time so run time can be reported
 
 library(here)    # resolves file paths relative to the project root (.Rproj)
-library(RoBMA)   # zplot(); requires RoBMA 4.1.1 or later for RoBMA.mv fits
+library(RoBMA)   # zplot(); requires RoBMA 5.0.0 or later
 
-# The CHE models need RoBMA 4.1.1 or later, the first version with RoBMA.mv().
-if (packageVersion("RoBMA") < "4.1.1") {
-  stop("This script needs RoBMA 4.1.1 or later. ",
+# The CHE models were fitted with RoBMA 5.0.0. RoBMA.mv() first appeared in
+# 4.1.1, but 5.0 is not backward compatible with it (fits must be redone).
+if (packageVersion("RoBMA") < "5.0.0") {
+  stop("This script needs RoBMA 5.0.0 or later. ",
        "Run Protocol_Install.R, or see Section 5.4 of the protocol.")
 }
 

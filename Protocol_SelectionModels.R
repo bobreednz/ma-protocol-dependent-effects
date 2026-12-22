@@ -49,8 +49,8 @@ refit <- FALSE  # TRUE refits both models with the bootstrap (slow); FALSE loads
 
 # ---- Packages ----------------------------------------------------------------
 # metaselection is on CRAN (version 0.3.0 or later). The results reported in
-# the protocol were produced with development version 0.1.5 and reproduced
-# exactly with CRAN version 0.3.0 (refit on 2026-11-14).
+# the protocol were produced with version 0.3.0 (the saved fits were refitted
+# with it on 2026-11-14).
 packages <- c("here", "metaselection", "future", "progressr", "writexl")
 installed <- packages %in% installed.packages()[, "Package"]
 if (any(!installed)) install.packages(packages[!installed])

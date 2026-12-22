@@ -61,9 +61,9 @@
 #     coefficients on the rescaled continuous moderators are per standard
 #     deviation (divide by the standard deviation for per-unit values).
 #
-# SOFTWARE: RoBMA 4.1.1 or later (see Section 5.4) and JAGS.
+# SOFTWARE: RoBMA 5.0.0 or later (see Section 5.4) and JAGS 5.0.0 or later.
 #
-# SAVED FITS: refitting takes about 3.5 hours for RoBMA.mv and about 25 minutes
+# SAVED FITS: refitting takes about 2 hours for RoBMA.mv and less than an hour
 # for BMA.mv. By default the script loads the saved fits (refit <- FALSE).
 #
 # Outputs:
@@ -79,23 +79,24 @@
 #     "Notes"                 the best-practice values, one note per scenario
 #     "Convergence"           ESS and R-hat for every reported parameter
 #     "Values"                unformatted numbers, for use in Section 8
-# Run time with the saved fits: a few minutes (mostly predict()).
+# Run time with the saved fits: seconds.
 # =============================================================================
 
 start_time <- proc.time()   # record start time so run time can be reported
 
-refit <- FALSE             # TRUE re-estimates both models (about 4 hours)
+refit <- FALSE             # TRUE re-estimates both models (about 2.5 hours)
 
 # ---- Packages ----------------------------------------------------------------
 library(here)       # resolves file paths relative to the project root (.Rproj)
 library(metafor)    # vcalc() for the sampling covariance matrix
-library(RoBMA)      # RoBMA.mv(), BMA.mv(), pooled_effect(); version 4.1.1 or later
+library(RoBMA)      # RoBMA.mv(), BMA.mv(), pooled_effect(); version 5.0.0 or later
 library(posterior)  # as_draws(), to extract posterior draws
 library(writexl)    # write_xlsx()
 
-# The CHE models need RoBMA 4.1.1 or later, the first version with RoBMA.mv().
-if (packageVersion("RoBMA") < "4.1.1") {
-  stop("This script needs RoBMA 4.1.1 or later. ",
+# The CHE models were fitted with RoBMA 5.0.0. RoBMA.mv() first appeared in
+# 4.1.1, but 5.0 is not backward compatible with it (fits must be redone).
+if (packageVersion("RoBMA") < "5.0.0") {
+  stop("This script needs RoBMA 5.0.0 or later. ",
        "Run Protocol_Install.R, or see Section 5.4 of the protocol.")
 }
 
@@ -152,24 +153,26 @@ if (refit || !file.exists(rob_file) || !file.exists(bma_file)) {
   V_mat <- vcalc(vi = sez^2, cluster = newid, obs = obs, rho = 0.5, data = dat)
   mod_formula <- as.formula(paste("~", paste(moderators, collapse = " + ")))
 
-  cat("Fitting the 18-moderator CHE RoBMA (about 3.5 hours)...\n")
+  cat("Fitting the 18-moderator CHE RoBMA (about 2 hours)...\n")
   fit_rob <- RoBMA.mv(
     yi = yi, V = V_mat, measure = "ZCOR",
     mods = mod_formula,
     set_contrast_factor_predictors = "treatment",   # dummy coding, as in 7.2 and 7.3
     random = ~ 1 | newid/obs,                       # study and estimate random effects
+    # In RoBMA 5.0, adapt and burnin are counted at the thinning interval, so
+    # the warm-up runs thin times as long as these values.
     sample = 5000, burnin = 5000, adapt = 5000, thin = 3,
     parallel = TRUE, seed = 1, data = dat)
   saveRDS(fit_rob, rob_file)
 
-  cat("Fitting the 18-moderator CHE BMA, no bias component (about 25 minutes)...\n")
+  cat("Fitting the 18-moderator CHE BMA, no bias component (less than an hour)...\n")
   fit_bma <- BMA.mv(
     yi = yi, V = V_mat, measure = "ZCOR",
     mods = mod_formula,
     set_contrast_factor_predictors = "treatment",
     random = ~ 1 | newid/obs,
-    # Longer chains (thin = 15): with thin = 3, three parameters fell short
-    # of an ESS of 500
+    # Longer chains (thin = 15): under RoBMA 4.1.1 with thin = 3, three
+    # parameters fell short of an ESS of 500
     sample = 5000, burnin = 5000, adapt = 5000, thin = 15,
     parallel = TRUE, seed = 1, data = dat)
   saveRDS(fit_bma, bma_file)

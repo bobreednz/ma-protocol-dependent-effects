@@ -14,10 +14,11 @@ abstract: >-
   meta-analytic estimators (FE, RE, HE, CE, and the preferred CHE model).
   It then applies three corrections for publication bias (PET-PEESE,
   step-function selection models, and robust Bayesian meta-analysis,
-  RoBMA), uses the z-plot and estimated selection weights to choose the
-  primary correction, and estimates the meta-regression and best-practice
-  predictions for all three corrections, ending with a sensitivity
-  summary. It is illustrated throughout with a meta-analysis of social
+  RoBMA), uses RoBMA's posterior model probabilities, a funnel plot, and
+  the z-plot to describe the selection process and check the fit of the
+  primary correction, which is chosen in advance (RoBMA by default), and
+  estimates the meta-regression and best-practice predictions for all
+  three corrections, ending with a sensitivity summary. It is illustrated throughout with a meta-analysis of social
   capital and economic growth (Xue, Reed, and van Aert, 2025), but every
   step applies to any meta-analytic database with dependent effect sizes.
 authors:
@@ -44,4 +45,5 @@ keywords:
 license: CC-BY-4.0
 repository-code: "https://github.com/bobreednz/ma-protocol-dependent-effects"
 url: "https://bobreednz.github.io/ma-protocol-dependent-effects/"
-date-released: "2026-10-18"
+version: "1.0.0"
+date-released: "2026-12-22"

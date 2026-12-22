@@ -18,11 +18,11 @@
 # errors (V, built by vcalc() with rho = 0.5) plus study-level and
 # estimate-level random effects (random = ~ 1 | newid/obs).
 #
-# SOFTWARE: RoBMA.mv() and BMA.mv() require RoBMA 4.1.1 or later, available
-# from CRAN. Protocol_Install.R installs it; restart R afterwards.
-# RoBMA also needs JAGS (see Software Setup in the Introduction).
+# SOFTWARE: RoBMA 5.0.0 or later, available from CRAN. Protocol_Install.R
+# installs it; restart R afterwards. RoBMA 5.0 also needs JAGS 5.0.0 or later
+# (see Software Setup in the Introduction).
 #
-# SAVED FITS: fitting takes about 3.5 hours for RoBMA.mv and a few minutes for
+# SAVED FITS: fitting takes about 2 hours for RoBMA.mv and a few minutes for
 # BMA.mv. By default the script loads the saved fits. Set refit <- TRUE to
 # re-estimate them (the fits are then saved again).
 #
@@ -33,21 +33,24 @@
 #     "Estimates":        mean effect and heterogeneity, RoBMA and BMA
 #     "SelectionWeights": RoBMA publication-bias weights
 #     "Values":           numeric values used by Protocol_Diagnostics.R
+#     "BiasModels":       prior and posterior probability of each publication-
+#                         bias model (Section 6.1)
 # =============================================================================
 
 start_time <- proc.time()   # record start time so run time can be reported
 
-refit <- FALSE             # TRUE re-estimates both models (about 3.5 hours)
+refit <- FALSE             # TRUE re-estimates both models (about 2 hours)
 
 # ---- Packages ----------------------------------------------------------------
 library(here)      # resolves file paths relative to the project root (.Rproj)
 library(metafor)   # vcalc() for the sampling covariance matrix
-library(RoBMA)     # RoBMA.mv() and BMA.mv(); must be version 4.1.1 or later
+library(RoBMA)     # RoBMA.mv() and BMA.mv(); must be version 5.0.0 or later
 library(writexl)   # write_xlsx()
 
-# The CHE models need RoBMA 4.1.1 or later, the first version with RoBMA.mv().
-if (packageVersion("RoBMA") < "4.1.1") {
-  stop("This script needs RoBMA 4.1.1 or later. ",
+# The CHE models were fitted with RoBMA 5.0.0. RoBMA.mv() first appeared in
+# 4.1.1, but 5.0 is not backward compatible with it (fits must be redone).
+if (packageVersion("RoBMA") < "5.0.0") {
+  stop("This script needs RoBMA 5.0.0 or later. ",
        "Run Protocol_Install.R, or see Section 5.4 of the protocol.")
 }
 
@@ -68,10 +71,12 @@ if (refit || !file.exists(rob_file) || !file.exists(bma_file)) {
   V_mat <- vcalc(vi = sez^2, cluster = newid, obs = obs, rho = 0.5, data = dat)
 
   # MCMC settings. thin = 2 runs the chains twice as long and keeps every
-  # second draw, which raises the effective sample size of the mean.
+  # second draw, which raises the effective sample size of the mean. In RoBMA
+  # 5.0, adapt and burnin are also counted at the thinning interval, so the
+  # warm-up runs thin times as long as the values below.
   mcmc <- list(sample = 10000, burnin = 10000, adapt = 10000, thin = 2)
 
-  cat("Fitting intercept-only CHE RoBMA (about 3.5 hours)...\n")
+  cat("Fitting intercept-only CHE RoBMA (about 2 hours)...\n")
   t1 <- system.time({
     fit_rob <- RoBMA.mv(
       yi = yi, V = V_mat, measure = "ZCOR",   # input is Fisher's z
@@ -113,7 +118,8 @@ print(s_bma)
 cat("\nElements of the RoBMA summary object:", paste(names(s_rob), collapse = ", "), "\n")
 
 # ---- Helpers for reading the summary tables ----------------------------------
-# In RoBMA 4.1, a RoBMA.mv summary stores (element names checked 2026-10-14):
+# A RoBMA.mv summary stores (element names checked in RoBMA 4.1 on 2026-10-14
+# and again in RoBMA 5.0.0 on 2026-12-08, when all of these still existed):
 #   inclusion_components  Effect and Publication Bias inclusion
 #   inclusion_random      heterogeneity (tau_total) inclusion
 #   estimates_mods        the mean effect, mu (model-averaged)
@@ -261,13 +267,104 @@ values <- rbind(
              Lower = NA, Upper = NA, row.names = NULL)
 )
 
+# ---- Sheet 5: posterior probabilities of the publication-bias models --------
+# RoBMA's bias component has nine options: no bias, six step-function
+# selection models (labelled by their one-sided or two-sided p-value cut
+# points), PET, and PEESE. Each option appears in four models (effect in or
+# out, heterogeneity in or out). Summing over those four gives the option's
+# prior and posterior probability. Section 6.1 uses these to compare the
+# competing accounts of selection directly. The subtotals separate selection
+# models with a step at one-sided p = .5, which can represent selection on
+# sign (as the 4PSM does), from those without one (like the 3PSM).
+bias_options <- data.frame(
+  Option = c("No publication bias",
+             "Selection model, two-sided: .05",
+             "Selection model, two-sided: .05, .10",
+             "Selection model, one-sided: .05",
+             "Selection model, one-sided: .025, .05",
+             "Selection model, one-sided: .05, .5",
+             "Selection model, one-sided: .025, .05, .5",
+             "PET", "PEESE"),
+  # How each option is labelled in RoBMA's output. The closing bracket keeps,
+  # for example, "one-sided: .05]" from also matching "one-sided: .05, .5]".
+  Key = c("None", "two-sided: .05]", "two-sided: .05, .1]",
+          "one-sided: .05]", "one-sided: .025, .05]",
+          "one-sided: .05, .5]", "one-sided: .025, .05, .5]",
+          "PET", "PEESE"),
+  # Does the model have a step at one-sided p = .5?
+  Sign = c("--", "No", "No", "No", "No", "Yes", "Yes", "--", "--"),
+  stringsAsFactors = FALSE)
+
+# summary_models() returns a list; find the table in it with one row per
+# model (36 rows) and a posterior-probability column
+find_model_table <- function(x) {
+  if (is.data.frame(x) && nrow(x) == 36 &&
+      any(grepl("post", names(x), ignore.case = TRUE))) return(x)
+  if (is.list(x)) for (el in x) {
+    tab <- find_model_table(el)
+    if (!is.null(tab)) return(tab)
+  }
+  NULL
+}
+sm_rob  <- summary_models(fit_rob, type = "individual")
+mod_tab <- find_model_table(sm_rob)
+if (is.null(mod_tab)) {
+  str(sm_rob, max.level = 3)
+  stop("Could not find the 36-row model table in summary_models() output.")
+}
+
+# Column names may be stored as, for example, "post_prob" even though they
+# print as "Post. prob."
+col_of <- function(pattern) {
+  j <- grep(pattern, names(mod_tab), ignore.case = TRUE)
+  if (length(j) != 1) {
+    cat("Column names of the model table:", paste(names(mod_tab), collapse = " | "), "\n")
+    stop("Expected one column matching '", pattern, "'.")
+  }
+  trimws(as.character(mod_tab[[j]]))
+}
+bias_lab <- col_of("bias")
+prior_v  <- as.numeric(col_of("^prior"))
+post_v   <- as.numeric(col_of("^post"))
+
+# Match each of the 36 models to its bias option
+opt <- sapply(bias_lab, function(b) {
+  hit <- which(sapply(bias_options$Key, function(k)
+    if (k %in% c("None", "PET", "PEESE")) b == k else grepl(k, b, fixed = TRUE)))
+  if (length(hit) != 1) stop("Could not match bias option '", b, "'.")
+  hit
+})
+prior_opt <- as.numeric(tapply(prior_v, factor(opt, levels = 1:9), sum))
+post_opt  <- as.numeric(tapply(post_v,  factor(opt, levels = 1:9), sum))
+if (abs(sum(prior_opt) - 1) > 0.001) stop("Prior probabilities do not sum to 1.")
+if (abs(sum(post_opt)  - 1) > 0.01)  stop("Posterior probabilities do not sum to 1.")
+
+# The nine options, then three subtotals
+with_sign <- c(6, 7)        # selection models with a step at p = .5
+no_sign   <- c(2, 3, 4, 5)  # selection models without one
+pet_peese <- c(8, 9)
+p3 <- function(x) sprintf("%.3f", x)
+bias_out <- data.frame(
+  `Publication-bias model` = c(bias_options$Option,
+    "Subtotal: selection models with a step at p = .5 (like the 4PSM)",
+    "Subtotal: selection models without a step at p = .5 (like the 3PSM)",
+    "Subtotal: PET or PEESE"),
+  `Step at one-sided p = .5 (sign)` = c(bias_options$Sign, "Yes", "No", "--"),
+  `Prior probability` = p3(c(prior_opt, sum(prior_opt[with_sign]),
+                             sum(prior_opt[no_sign]), sum(prior_opt[pet_peese]))),
+  `Posterior probability` = p3(c(post_opt, sum(post_opt[with_sign]),
+                                 sum(post_opt[no_sign]), sum(post_opt[pet_peese]))),
+  check.names = FALSE, stringsAsFactors = FALSE)
+
 write_xlsx(list(Components = comp, Estimates = est_out,
-                SelectionWeights = sel_out, Values = values),
+                SelectionWeights = sel_out, Values = values,
+                BiasModels = bias_out),
            path = here("Table_RoBMA_CHE_Intercept.xlsx"))
 cat("\nSaved Table_RoBMA_CHE_Intercept.xlsx\n")
 print(comp, row.names = FALSE)
 print(est_out, row.names = FALSE)
 print(sel_out, row.names = FALSE)
+print(bias_out, row.names = FALSE)
 
 elapsed <- proc.time() - start_time
 cat(sprintf("Total run time: %.1f minutes.\n", elapsed["elapsed"] / 60))
